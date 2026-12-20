@@ -36,7 +36,7 @@ jobs:
               set -e
               apk update
               apk add --no-cache \
-                build-base cmake extra-cmake-modules ninja git gettext pkgconf \
+                bash build-base cmake extra-cmake-modules ninja git gettext pkgconf \
                 qt6-qtbase-dev qt6-qtbase-private-dev qt6-qtdeclarative-dev \
                 qt6-qtmultimedia-dev qt6-qtvirtualkeyboard-dev qt6-qtwayland-dev \
                 wayland-protocols plasma-wayland-protocols \
@@ -46,7 +46,9 @@ jobs:
 
               cmake -B build -G Ninja \
                 -DCMAKE_INSTALL_PREFIX=/usr \
-                -DCMAKE_BUILD_TYPE=Release
+                -DCMAKE_BUILD_TYPE=Release \
+                -DBUILD_TESTING=OFF \
+                -DGGML_NATIVE=OFF
               cmake --build build -j$(nproc)
 
               DESTDIR="$PWD/pkg" cmake --install build
