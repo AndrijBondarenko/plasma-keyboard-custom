@@ -19,41 +19,42 @@ on:
 jobs:
   build-pmos:
     name: Build (${{ inputs.arch }} / Alpine ${{ inputs.alpine_version }})
-    # Використовуємо безкоштовний ARM-раннер для aarch64 або звичайний для x86_64
     runs-on: ${{ inputs.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
-    container:
-      image: alpine:${{ inputs.alpine_version }}
 
     steps:
-      - name: Install build dependencies
-        run: |
-          apk update
-          apk add --no-cache \
-            build-base cmake extra-cmake-modules ninja git gettext pkgconf \
-            qt6-qtbase-dev qt6-qtbase-private-dev qt6-qtdeclarative-dev \
-            qt6-qtmultimedia-dev qt6-qtvirtualkeyboard-dev qt6-qtwayland-dev \
-            wayland-protocols plasma-wayland-protocols \
-            kcmutils-dev kconfig-dev kcoreaddons-dev kcrash-dev \
-            kglobalaccel-dev ki18n-dev kirigami-dev kitemmodels-dev \
-            layer-shell-qt-dev libplasma-dev kwindowsystem-dev
-
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
-      - name: Configure and Build
+      - name: Build inside Alpine container
         run: |
-          cmake -B build -G Ninja \
-            -DCMAKE_INSTALL_PREFIX=/usr \
-            -DCMAKE_BUILD_TYPE=Release
-          cmake --build build -j$(nproc)
+          docker run --rm \
+            -v "$PWD:/src" \
+            -w /src \
+            -e ARCH="${{ inputs.arch }}" \
+            "alpine:${{ inputs.alpine_version }}" \
+            sh -c '
+              set -e
+              apk update
+              apk add --no-cache \
+                build-base cmake extra-cmake-modules ninja git gettext pkgconf \
+                qt6-qtbase-dev qt6-qtbase-private-dev qt6-qtdeclarative-dev \
+                qt6-qtmultimedia-dev qt6-qtvirtualkeyboard-dev qt6-qtwayland-dev \
+                wayland-protocols plasma-wayland-protocols \
+                kcmutils-dev kconfig-dev kcoreaddons-dev kcrash-dev \
+                kglobalaccel-dev ki18n-dev kirigami-dev kitemmodels-dev \
+                layer-shell-qt-dev libplasma-dev kwindowsystem-dev
 
-      - name: Package files
-        run: |
-          DESTDIR="$PWD/pkg" cmake --install build
-          tar -czvf "plasma-keyboard-custom-pmos-${{ inputs.arch }}.tar.gz" -C pkg .
+              cmake -B build -G Ninja \
+                -DCMAKE_INSTALL_PREFIX=/usr \
+                -DCMAKE_BUILD_TYPE=Release
+              cmake --build build -j$(nproc)
+
+              DESTDIR="$PWD/pkg" cmake --install build
+              tar -czvf "plasma-keyboard-custom-pmos-${ARCH}.tar.gz" -C pkg .
+            '
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: plasma-keyboard-custom-pmos-${{ inputs.arch }}
           path: plasma-keyboard-custom-pmos-*.tar.gz
