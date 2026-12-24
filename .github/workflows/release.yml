@@ -1,15 +1,10 @@
-name: Build for postmarketOS
+name: Build for Arch Linux ARM
 
 on:
   workflow_dispatch:
     inputs:
-      alpine_version:
-        description: 'Гілка Alpine (edge для pmos edge, або 3.21 / 3.20)'
-        type: string
-        required: true
-        default: 'edge'
       arch:
-        description: 'Архітектура (aarch64 для смартфонів, x86_64 для ПК/планшетів)'
+        description: 'Архітектура (aarch64 для смартфонів/ARM64, x86_64 для ПК)'
         type: choice
         options:
           - aarch64
@@ -17,32 +12,38 @@ on:
         default: 'aarch64'
 
 jobs:
-  build-pmos:
-    name: Build (${{ inputs.arch }} / Alpine ${{ inputs.alpine_version }})
+  build-alarm:
+    name: Build (${{ inputs.arch }} / Arch Linux)
     runs-on: ${{ inputs.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Build inside Alpine container
+      - name: Build inside Arch Linux container
         run: |
+          IMAGE="${{ inputs.arch == 'aarch64' && 'menci/archlinuxarm:base-devel' || 'archlinux:base-devel' }}"
+
           docker run --rm \
             -v "$PWD:/src" \
             -w /src \
             -e ARCH="${{ inputs.arch }}" \
-            "alpine:${{ inputs.alpine_version }}" \
-            sh -c '
+            "$IMAGE" \
+            bash -c '
               set -e
-              apk update
-              apk add --no-cache \
-                bash build-base cmake extra-cmake-modules ninja git gettext pkgconf \
-                qt6-qtbase-dev qt6-qtbase-private-dev qt6-qtdeclarative-dev \
-                qt6-qtmultimedia-dev qt6-qtvirtualkeyboard-dev qt6-qtwayland-dev \
-                wayland-protocols plasma-wayland-protocols \
-                kcmutils-dev kconfig-dev kcoreaddons-dev kcrash-dev \
-                kglobalaccel-dev ki18n-dev kirigami-dev kitemmodels-dev \
-                layer-shell-qt-dev libplasma-dev kwindowsystem-dev
+
+              # Ініціалізація ключів та повне оновлення (обовʼязково для rolling-release)
+              pacman-key --init
+              pacman-key --populate
+              pacman -Syyu --noconfirm
+
+              # Встановлення залежностей збірки та KDE/Qt6 (в Arch окремих *-dev пакетів немає)
+              pacman -S --noconfirm --needed \
+                base-devel cmake extra-cmake-modules ninja git gettext pkgconf \
+                qt6-base qt6-declarative qt6-multimedia qt6-virtualkeyboard qt6-wayland \
+                wayland wayland-protocols plasma-wayland-protocols libxkbcommon \
+                kcmutils kconfig kcoreaddons kcrash kglobalaccel ki18n \
+                kirigami kirigami-addons kitemmodels layer-shell-qt libplasma kwindowsystem
 
               cmake -B build -G Ninja \
                 -DCMAKE_INSTALL_PREFIX=/usr \
@@ -52,11 +53,11 @@ jobs:
               cmake --build build -j$(nproc)
 
               DESTDIR="$PWD/pkg" cmake --install build
-              tar -czvf "plasma-keyboard-custom-pmos-${ARCH}.tar.gz" -C pkg .
+              tar -czvf "plasma-keyboard-custom-alarm-${ARCH}.tar.gz" -C pkg .
             '
 
       - name: Upload artifact
         uses: actions/upload-artifact@v5
         with:
-          name: plasma-keyboard-custom-pmos-${{ inputs.arch }}
-          path: plasma-keyboard-custom-pmos-*.tar.gz
+          name: plasma-keyboard-custom-alarm-${{ inputs.arch }}
+          path: plasma-keyboard-custom-alarm-*.tar.gz
