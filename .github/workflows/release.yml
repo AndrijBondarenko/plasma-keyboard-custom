@@ -1,26 +1,4 @@
-name: Build for Arch Linux ARM
-
-on:
-  workflow_dispatch:
-    inputs:
-      arch:
-        description: 'Архітектура (aarch64 для смартфонів/ARM64, x86_64 для ПК)'
-        type: choice
-        options:
-          - aarch64
-          - x86_64
-        default: 'aarch64'
-
-jobs:
-  build-alarm:
-    name: Build (${{ inputs.arch }} / Arch Linux)
-    runs-on: ${{ inputs.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-
-      - name: Build inside Arch Linux container
+- name: Build inside Arch Linux container
         run: |
           IMAGE="${{ inputs.arch == 'aarch64' && 'menci/archlinuxarm:base-devel' || 'archlinux:base-devel' }}"
 
@@ -32,12 +10,15 @@ jobs:
             bash -c '
               set -e
 
-              # Ініціалізація ключів та повне оновлення (обовʼязково для rolling-release)
+              # Вимикаємо пісочницю pacman (Landlock/alpm), яка не працює в обмеженому Docker
+              sed -i "s/^#DisableSandbox/DisableSandbox/" /etc/pacman.conf || echo "DisableSandbox" >> /etc/pacman.conf
+
+              # Ініціалізація ключів та повне оновлення
               pacman-key --init
               pacman-key --populate
               pacman -Syyu --noconfirm
 
-              # Встановлення залежностей збірки та KDE/Qt6 (в Arch окремих *-dev пакетів немає)
+              # Встановлення залежностей збірки та KDE/Qt6
               pacman -S --noconfirm --needed \
                 base-devel cmake extra-cmake-modules ninja git gettext pkgconf \
                 qt6-base qt6-declarative qt6-multimedia qt6-virtualkeyboard qt6-wayland \
@@ -55,9 +36,3 @@ jobs:
               DESTDIR="$PWD/pkg" cmake --install build
               tar -czvf "plasma-keyboard-custom-alarm-${ARCH}.tar.gz" -C pkg .
             '
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v5
-        with:
-          name: plasma-keyboard-custom-alarm-${{ inputs.arch }}
-          path: plasma-keyboard-custom-alarm-*.tar.gz
