@@ -18,7 +18,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v4
 
       - name: Build inside Arch Linux container
         run: |
@@ -32,15 +32,12 @@ jobs:
             bash -c '
               set -e
 
-              # Вимикаємо пісочницю pacman (Landlock/alpm), яка не працює в обмеженому Docker
               sed -i "s/^#DisableSandbox/DisableSandbox/" /etc/pacman.conf || echo "DisableSandbox" >> /etc/pacman.conf
 
-              # Ініціалізація ключів та повне оновлення
               pacman-key --init
               pacman-key --populate
               pacman -Syyu --noconfirm
 
-              # Встановлення залежностей збірки та KDE/Qt6
               pacman -S --noconfirm --needed \
                 base-devel cmake extra-cmake-modules ninja git gettext pkgconf \
                 qt6-base qt6-declarative qt6-multimedia qt6-virtualkeyboard qt6-wayland \
@@ -60,7 +57,7 @@ jobs:
             '
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v4
         with:
           name: plasma-keyboard-custom-alarm-${{ inputs.arch }}
           path: plasma-keyboard-custom-alarm-*.tar.gz
