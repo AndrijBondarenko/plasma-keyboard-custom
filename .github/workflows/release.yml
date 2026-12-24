@@ -1,4 +1,26 @@
-- name: Build inside Arch Linux container
+name: Build for Arch Linux ARM
+
+on:
+  workflow_dispatch:
+    inputs:
+      arch:
+        description: 'Архітектура (aarch64 для смартфонів/ARM64, x86_64 для ПК)'
+        type: choice
+        options:
+          - aarch64
+          - x86_64
+        default: 'aarch64'
+
+jobs:
+  build-alarm:
+    name: Build (${{ inputs.arch }} / Arch Linux)
+    runs-on: ${{ inputs.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Build inside Arch Linux container
         run: |
           IMAGE="${{ inputs.arch == 'aarch64' && 'menci/archlinuxarm:base-devel' || 'archlinux:base-devel' }}"
 
@@ -36,3 +58,9 @@
               DESTDIR="$PWD/pkg" cmake --install build
               tar -czvf "plasma-keyboard-custom-alarm-${ARCH}.tar.gz" -C pkg .
             '
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v5
+        with:
+          name: plasma-keyboard-custom-alarm-${{ inputs.arch }}
+          path: plasma-keyboard-custom-alarm-*.tar.gz
